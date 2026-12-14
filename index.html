@@ -455,8 +455,10 @@ function renderHeader(){
 }
 
 function renderSummary(){
-  const G=guests(), Q=quotes();
+  const ALL=guests(), Q=quotes();
   const people = x => 1 + num(x.acomp_adultos) + num(x.acomp_criancas);
+  const out=ALL.filter(x=>x.presenca==="Não vai"), outN=out.reduce((s,x)=>s+people(x),0);
+  const G=ALL.filter(x=>x.presenca!=="Não vai");
   const total=G.reduce((s,x)=>s+people(x),0);
   const kids=G.reduce((s,x)=>s+(x.faixa==="Criança"?1:0)+num(x.acomp_criancas),0), adults=total-kids;
   const acomp=G.reduce((s,x)=>s+num(x.acomp_adultos)+num(x.acomp_criancas),0);
@@ -473,7 +475,7 @@ function renderSummary(){
   const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
   $("#tab-resumo").innerHTML = `
     <div class="stats">
-      <div class="stat"><h3>Convidados</h3><div class="big">${total}</div><div class="sub">${adults} adulto${adults===1?"":"s"}, ${kids} criança${kids===1?"":"s"}</div><div class="sub">${G.length} cadastrado${G.length===1?"":"s"} + ${acomp} acompanhante${acomp===1?"":"s"}</div><div class="sub">${fams} família${fams===1?"":"s"}</div></div>
+      <div class="stat"><h3>Convidados</h3><div class="big">${total}</div><div class="sub">${adults} adulto${adults===1?"":"s"}, ${kids} criança${kids===1?"":"s"}</div><div class="sub">${G.length} cadastrado${G.length===1?"":"s"} + ${acomp} acompanhante${acomp===1?"":"s"}</div><div class="sub">${fams} família${fams===1?"":"s"}</div>${outN ? `<div class="sub">${outN} ${outN===1?"pessoa não vai":"pessoas não vão"} (fora da conta)</div>` : ""}</div>
       <div class="stat"><h3>Confirmados</h3><div class="big">${conf}</div><div class="sub">${pend} aguardando resposta</div></div>
       <div class="stat wide"><h3>Padrinhos e madrinhas</h3><div class="big">${pad.length}</div><div class="sub">${padOk} confirmado${padOk===1?"":"s"}</div></div>
       <div class="stat wide">
@@ -505,7 +507,8 @@ function guestsPdf(){
   const famLbl = fFilter==="todos" ? "" : fFilter==="__sem" ? "Sem família" : (list[0].familia||"");
   const filtros=[famLbl, rFilter!=="todos"?rFilter:"", gFilter!=="todos"?gFilter:"", $("#gSearch").value.trim()?`busca “${$("#gSearch").value.trim()}”`:""].filter(Boolean);
   const people=x=>1+num(x.acomp_adultos)+num(x.acomp_criancas);
-  const tot=list.reduce((a,x)=>a+people(x),0), kids=list.reduce((a,x)=>a+(x.faixa==="Criança"?1:0)+num(x.acomp_criancas),0);
+  const vai=list.filter(x=>x.presenca!=="Não vai"), naoVai=list.filter(x=>x.presenca==="Não vai").reduce((a,x)=>a+people(x),0);
+  const tot=vai.reduce((a,x)=>a+people(x),0), kids=vai.reduce((a,x)=>a+(x.faixa==="Criança"?1:0)+num(x.acomp_criancas),0);
   const conf=list.filter(x=>x.presenca==="Confirmado").reduce((a,x)=>a+people(x),0);
   const acomp=x=>[num(x.acomp_adultos)?`${num(x.acomp_adultos)} adulto${num(x.acomp_adultos)===1?"":"s"}`:"", num(x.acomp_criancas)?`${num(x.acomp_criancas)} criança${num(x.acomp_criancas)===1?"":"s"}`:""].filter(Boolean).join(" e ")||"–";
   const groups=[]; list.forEach(x=>{ const f=x.familia||"Sem família"; let g=groups[groups.length-1]; if(!g||g.f.toLowerCase()!==f.toLowerCase()){ g={f,rows:[]}; groups.push(g); } g.rows.push(x); });
@@ -521,7 +524,7 @@ table{width:100%;border-collapse:collapse;table-layout:fixed}td.nw{white-space:n
 td{padding:5px 6px;border-bottom:1px solid #DCE3DC;vertical-align:top}tr{break-inside:avoid}.ok{color:#2F6B45;font-weight:600}.no{color:#9A3B3B}.wait{color:#7A6420}
 .foot{margin-top:14px;font-size:8pt;color:#5E6B63}</style></head><body>
 <h1>${esc(casal)}</h1><div class="sub">Lista de convidados${dataTxt?" · "+esc(dataTxt):""}${filtros.length?" · Filtro: "+esc(filtros.join(", ")):""}</div>
-<div class="tot"><span><b>${tot}</b> pessoas</span><span><b>${tot-kids}</b> adultos</span><span><b>${kids}</b> crianças</span><span><b>${conf}</b> confirmadas</span></div>
+<div class="tot"><span><b>${tot}</b> pessoas</span><span><b>${tot-kids}</b> adultos</span><span><b>${kids}</b> crianças</span><span><b>${conf}</b> confirmadas</span>${naoVai?`<span><b>${naoVai}</b> não vão (fora da conta)</span>`:""}</div>
 ${groups.map(g=>`<h2>${esc(g.f)}</h2><table><colgroup><col style="width:25%"><col style="width:13%"><col style="width:9%"><col style="width:17%"><col style="width:8%"><col style="width:16%"><col style="width:12%"></colgroup><thead><tr><th>Nome</th><th>Categoria</th><th>Faixa</th><th>Acompanhantes</th><th>Lado</th><th>Telefone</th><th>Presença</th></tr></thead><tbody>
 ${g.rows.map(x=>`<tr><td><b>${esc(x.nome)}</b>${x.obs?`<br><span style="color:#5E6B63;font-size:8.5pt">${esc(x.obs)}</span>`:""}</td><td>${esc(x.papel)}</td><td>${esc(x.faixa)}</td><td>${esc(acomp(x))}</td><td>${esc(x.lado)}</td><td class="nw">${esc(x.telefone)||"–"}</td><td class="${pillCls(GUEST_STATUS,x.presenca)}">${esc(x.presenca)}</td></tr>`).join("")}</tbody></table>`).join("")}
 <div class="foot">Gerado em ${hoje}</div></body></html>`;
